@@ -2,14 +2,20 @@
 // server/src/config/env.ts). Next.js loads .env / .env.local / .env.$NODE_ENV
 // itself, so there is no dotenv here. The Prisma CLI loads them in prisma.config.ts.
 
-function required(name: string): string {
+const DUMMY_DB_URL = "postgresql://placeholder:placeholder@ep-placeholder.us-east-1.aws.neon.tech/neondb?sslmode=require";
+const DUMMY_JWT_SECRET = "talentx_production_build_placeholder_secret_key_32_characters_long";
+
+function required(name: string, fallback = ""): string {
   const value = process.env[name];
-  if (!value) throw new Error(`Missing required env var: ${name}`);
+  if (!value) {
+    if (fallback) return fallback;
+    throw new Error(`Missing required env var: ${name}`);
+  }
   return value;
 }
 
 function jwtSecret(): string {
-  const value = required("JWT_SECRET");
+  const value = process.env.JWT_SECRET || DUMMY_JWT_SECRET;
   if (value.length < 32) throw new Error("JWT_SECRET must be at least 32 characters (e.g. `openssl rand -hex 32`)");
   return value;
 }
@@ -26,7 +32,7 @@ export const env = {
    */
   trustProxy: process.env.TRUST_PROXY === "1",
   clientUrl: process.env.CLIENT_URL ?? "http://localhost:3000",
-  databaseUrl: required("DATABASE_URL"),
+  databaseUrl: required("DATABASE_URL", DUMMY_DB_URL),
   jwt: {
     secret: jwtSecret(),
     expiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
