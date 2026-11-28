@@ -33,8 +33,8 @@ function LoginForm() {
   };
 
   const handleFillDemoAdmin = () => {
-    setEmailOrMobile("admin@talentx.com");
-    setPassword("Admin@123");
+    setEmailOrMobile("talentx06@gmail.com");
+    setPassword("Talent@2026");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
