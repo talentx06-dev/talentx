@@ -1,0 +1,13 @@
+import { methods, route } from "@/server/http/route";
+import { getQuestionsForQuiz } from "@/server/modules/tallentx/tallentx.assessment.service";
+import { z } from "zod";
+
+const slugParams = z.object({
+  slug: z.string().min(1),
+});
+
+export const { GET, POST, PUT, PATCH, DELETE } = methods({
+  GET: route({ auth: "user", params: slugParams }, async (ctx) => {
+    return { assessment: await getQuestionsForQuiz(ctx.params.slug) };
+  }),
+});

@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* TallentX Brand Palette — harmonized with the Crimson Red & Midnight Navy TX Logo */
+@theme {
+  --color-brand-red: #e11d2a;
+  --color-brand-red-hover: #c91824;
+  --color-brand-red-light: #fff1f2;
+  --color-brand-navy: #0b132b;
+  --color-brand-navy-light: #152243;
+  --color-brand-slate: #0f172a;
+
+  /* Harmonized slate/neutral tones replacing legacy sage */
+  --color-sage-50: #f8fafc;
+  --color-sage-100: #f1f5f9;
+  --color-sage-200: #e2e8f0;
+  --color-sage-300: #cbd5e1;
+  --color-sage-400: #94a3b8;
+  --color-sage-500: #64748b;
+  --color-sage-600: #475569;
+  --color-sage-700: #334155;
+
+  /* Redefined gold to vibrant TallentX red accent palette */
+  --color-gold-300: #fca5a5;
+  --color-gold-400: #f87171;
+  --color-gold-500: #e11d2a;
+  --color-gold-600: #dc2626;
+  --color-gold-700: #b91c1c;
+
+  --color-ink: #0b132b;
+  --color-ivory: #ffffff;
+  --color-sale: #e11d2a;
+
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-josefin), "Josefin Sans", system-ui, sans-serif;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+/* Horizontal scroll carousels (category strip, product rails): scrollable by touch/trackpad/
+   keyboard either way, just without a visible scrollbar track cluttering the premium look. */
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hero footer ticker (HeroMarquee): a transform-only loop, slow and pausable so it reads as
+   editorial information rather than noise. Track is duplicated in the component so -50% is
+   exactly one full cycle. */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  animation: marquee 32s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
