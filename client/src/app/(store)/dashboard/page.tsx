@@ -324,7 +324,11 @@ export default function StudentDashboardPage() {
 
       {/* ─── Training Materials & Recent Videos Grid ─────────────────── */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 mt-14">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div
+          className={`grid grid-cols-1 gap-8 ${
+            data?.recentVideos && data.recentVideos.length > 0 ? "lg:grid-cols-2" : ""
+          }`}
+        >
           {/* Recently Uploaded Training Materials */}
           <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -340,127 +344,89 @@ export default function StudentDashboardPage() {
             </div>
 
             <div className="mt-4 divide-y divide-slate-100">
-              {(data?.recentMaterials && data.recentMaterials.length > 0
-                ? data.recentMaterials
-                : [
-                    {
-                      id: 1,
-                      title: "Critical Thinking & Cognitive Reasoning Guide",
-                      description: "Handbook covering syllogistic reasoning & fallacies.",
-                      fileUrl: "/sample-resumes/critical-thinking-guide.pdf",
-                      fileSize: "2.4 MB",
-                      fileType: "PDF",
-                      downloadCount: 185,
-                    },
-                    {
-                      id: 2,
-                      title: "Quantitative Aptitude Formulas & Shortcuts",
-                      description: "Quick revision formula sheet for placements.",
-                      fileUrl: "/sample-resumes/aptitude-formula-sheet.pdf",
-                      fileSize: "1.8 MB",
-                      fileType: "PDF",
-                      downloadCount: 310,
-                    },
-                    {
-                      id: 3,
-                      title: "Full Stack Interview Handbook & Primer",
-                      description: "Top 100 web development technical interview questions.",
-                      fileUrl: "/sample-resumes/fullstack-handbook.pdf",
-                      fileSize: "4.2 MB",
-                      fileType: "PDF",
-                      downloadCount: 220,
-                    },
-                  ]
-              ).map((m: any) => (
-                <div key={m.id} className="py-3.5 flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-slate-800 truncate">{m.title}</p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{m.description}</p>
-                    <div className="flex items-center gap-3 mt-1 text-[10px] text-slate-400 font-medium">
-                      <span>{m.fileType || "PDF"}</span>
-                      <span>•</span>
-                      <span>{m.fileSize || "2 MB"}</span>
-                      <span>•</span>
-                      <span>{m.downloadCount || 0} downloads</span>
-                    </div>
-                  </div>
-                  <a
-                    href={m.fileUrl}
-                    download
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-red-50 hover:text-[#E11D2A] hover:border-red-300 text-xs font-semibold text-slate-700 transition-colors"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download
-                  </a>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Training Videos Section */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-slate-100 text-[#0B132B] flex items-center justify-center">
-                  <PlayCircle className="h-4 w-4 text-[#E11D2A]" />
-                </div>
-                <h3 className="font-bold text-[#0B132B] text-base">Video Masterclasses</h3>
-              </div>
-              <Link href="/resume-builder" className="text-xs font-semibold text-[#0B132B] hover:text-[#E11D2A]">
-                View all
-              </Link>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {(data?.recentVideos && data.recentVideos.length > 0
-                ? data.recentVideos
-                : [
-                    {
-                      id: 1,
-                      title: "Mastering the Modern Resume",
-                      duration: "14:20",
-                      videoUrl: "https://www.youtube.com/embed/BYUy1yvjHxE",
-                      thumbnailUrl: "https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=500&auto=format&fit=crop&q=80",
-                    },
-                    {
-                      id: 2,
-                      title: "ATS Optimization Masterclass",
-                      duration: "18:45",
-                      videoUrl: "https://www.youtube.com/embed/Tt08KmFfIYQ",
-                      thumbnailUrl: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=500&auto=format&fit=crop&q=80",
-                    },
-                  ]
-              ).map((v: any) => (
-                <div
-                  key={v.id}
-                  onClick={() => setActiveVideoModal(v.videoUrl)}
-                  className="group cursor-pointer rounded-xl border border-slate-200 overflow-hidden hover:border-[#E11D2A] transition-all flex flex-col justify-between"
-                >
-                  <div className="relative h-28 w-full bg-slate-900 overflow-hidden">
-                    <img
-                      src={v.thumbnailUrl || "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=500&auto=format&fit=crop&q=80"}
-                      alt={v.title}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-90"
-                    />
-                    <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                      <div className="h-9 w-9 rounded-full bg-white/95 text-[#E11D2A] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
-                        <PlayCircle className="h-5 w-5 fill-current" />
+              {data?.recentMaterials && data.recentMaterials.length > 0 ? (
+                data.recentMaterials.map((m: any) => (
+                  <div key={m.id} className="py-3.5 flex items-center justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-slate-800 truncate">{m.title}</p>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{m.description}</p>
+                      <div className="flex items-center gap-3 mt-1 text-[10px] text-slate-400 font-medium">
+                        <span>{m.fileType || "PDF"}</span>
+                        <span>•</span>
+                        <span>{m.fileSize || "2 MB"}</span>
+                        <span>•</span>
+                        <span>{m.downloadCount || 0} downloads</span>
                       </div>
                     </div>
-                    <span className="absolute bottom-2 right-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/70 text-white">
-                      {v.duration}
-                    </span>
+                    <a
+                      href={m.fileUrl}
+                      download
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-red-50 hover:text-[#E11D2A] hover:border-red-300 text-xs font-semibold text-slate-700 transition-colors"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </a>
                   </div>
-                  <div className="p-3">
-                    <p className="text-xs font-bold text-slate-800 line-clamp-1 group-hover:text-[#E11D2A] transition-colors">
-                      {v.title}
-                    </p>
-                    <p className="text-[10px] text-slate-500 mt-0.5">Click to play masterclass</p>
-                  </div>
+                ))
+              ) : (
+                <div className="py-10 text-center">
+                  <p className="text-xs font-semibold text-slate-500">No learning resources uploaded yet.</p>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Resources uploaded by your administrator will appear here.
+                  </p>
                 </div>
-              ))}
+              )}
             </div>
           </div>
+
+          {/* Training Videos Section (only shown when videos exist in database) */}
+          {data?.recentVideos && data.recentVideos.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs">
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-lg bg-slate-100 text-[#0B132B] flex items-center justify-center">
+                    <PlayCircle className="h-4 w-4 text-[#E11D2A]" />
+                  </div>
+                  <h3 className="font-bold text-[#0B132B] text-base">Video Masterclasses</h3>
+                </div>
+                <Link href="/resume-builder" className="text-xs font-semibold text-[#0B132B] hover:text-[#E11D2A]">
+                  View all
+                </Link>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {data.recentVideos.map((v: any) => (
+                  <div
+                    key={v.id}
+                    onClick={() => setActiveVideoModal(v.videoUrl)}
+                    className="group cursor-pointer rounded-xl border border-slate-200 overflow-hidden hover:border-[#E11D2A] transition-all flex flex-col justify-between"
+                  >
+                    <div className="relative h-28 w-full bg-slate-900 overflow-hidden">
+                      <img
+                        src={v.thumbnailUrl || "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=500&auto=format&fit=crop&q=80"}
+                        alt={v.title}
+                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-90"
+                      />
+                      <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                        <div className="h-9 w-9 rounded-full bg-white/95 text-[#E11D2A] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+                          <PlayCircle className="h-5 w-5 fill-current" />
+                        </div>
+                      </div>
+                      <span className="absolute bottom-2 right-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/70 text-white">
+                        {v.duration}
+                      </span>
+                    </div>
+                    <div className="p-3">
+                      <p className="text-xs font-bold text-slate-800 line-clamp-1 group-hover:text-[#E11D2A] transition-colors">
+                        {v.title}
+                      </p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Click to play masterclass</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

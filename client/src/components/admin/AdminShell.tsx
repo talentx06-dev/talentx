@@ -22,13 +22,11 @@ import {
   CloseIcon,
   DashboardIcon,
   FolderIcon,
-  HistoryIcon,
   ImageIcon,
   MailIcon,
   MenuIcon,
   ReceiptIcon,
   SearchIcon,
-  SettingsIcon,
   StarIcon,
   TicketIcon,
   TrendingUpIcon,
@@ -66,13 +64,6 @@ export const ADMIN_NAV = [
       { label: "Assessments & Quizzes", href: "/admin/assessments", icon: StarIcon },
       { label: "Learning Videos", href: "/admin/learning-videos", icon: ImageIcon },
       { label: "Materials & PDFs", href: "/admin/learning-materials", icon: TicketIcon },
-    ],
-  },
-  {
-    group: "System",
-    items: [
-      { label: "Activity Log", href: "/admin/audit-log", icon: HistoryIcon },
-      { label: "Settings", href: "/admin/settings", icon: SettingsIcon },
     ],
   },
 ] as const;
