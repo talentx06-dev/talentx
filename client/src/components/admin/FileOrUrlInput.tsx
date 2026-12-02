@@ -38,6 +38,69 @@ const ACCENT_STYLES: Record<NonNullable<FileOrUrlInputProps["accent"]>, { button
   },
 };
 
+const MAX_IMAGE_DIM = 1000;
+const TARGET_MAX_BYTES = 450 * 1024; // ~450 KB keeps uploads and base64 fallback well under limits
+
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (
+    !file.type.startsWith("image/") ||
+    file.type === "image/svg+xml" ||
+    file.type === "image/gif"
+  ) {
+    return file;
+  }
+
+  // Already small enough and likely reasonable dimensions
+  if (file.size <= 250 * 1024) {
+    return file;
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not decode image"));
+      el.src = objectUrl;
+    });
+
+    let { width, height } = img;
+    if (width > MAX_IMAGE_DIM || height > MAX_IMAGE_DIM) {
+      const ratio = Math.min(MAX_IMAGE_DIM / width, MAX_IMAGE_DIM / height);
+      width = Math.round(width * ratio);
+      height = Math.round(height * ratio);
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const toBlob = (type: string, quality: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+
+    let quality = 0.82;
+    let blob = (await toBlob("image/webp", quality)) || (await toBlob("image/jpeg", quality));
+    while (blob && blob.size > TARGET_MAX_BYTES && quality > 0.25) {
+      quality -= 0.15;
+      blob = (await toBlob("image/webp", quality)) || (await toBlob("image/jpeg", quality));
+    }
+
+    if (!blob) return file;
+    if (blob.size >= file.size && file.size <= TARGET_MAX_BYTES) return file;
+
+    const ext = blob.type === "image/webp" ? ".webp" : ".jpg";
+    const baseName = file.name.replace(/\.[^/.]+$/, "");
+    return new File([blob], `${baseName}${ext}`, { type: blob.type });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function FileOrUrlInput({
   label,
   value,
@@ -61,14 +124,16 @@ export function FileOrUrlInput({
   const styles = ACCENT_STYLES[accent];
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
 
     setUploading(true);
     setUploadError(null);
     try {
+      const fileToUpload = await compressImageIfNeeded(rawFile);
+
       const data = new FormData();
-      data.append("file", file);
+      data.append("file", fileToUpload);
       data.append("folder", folder);
 
       const res = await fetch("/api/admin/tallentx/upload-file", {
@@ -77,17 +142,31 @@ export function FileOrUrlInput({
         credentials: "include",
       });
 
-      const json = await res.json();
+      const rawText = await res.text();
+      let json: any = null;
+      try {
+        json = JSON.parse(rawText);
+      } catch {
+        json = null;
+      }
+
       if (!res.ok) {
-        throw new Error(json.error || "Upload failed");
+        if (res.status === 413 || rawText.toLowerCase().includes("request entity too large")) {
+          throw new Error("File is too large for upload (max 4.5 MB). Please choose a smaller file or paste a URL.");
+        }
+        throw new Error(json?.error || rawText || `Upload failed (${res.status})`);
+      }
+
+      if (!json?.url) {
+        throw new Error("Unexpected server response while uploading file.");
       }
 
       onChange(json.url);
-      setUploadedName(file.name);
+      setUploadedName(rawFile.name);
       onUploaded?.({
         url: json.url,
-        originalName: file.name,
-        size: file.size,
+        originalName: rawFile.name,
+        size: fileToUpload.size,
       });
     } catch (err: any) {
       console.error("Upload error:", err);
