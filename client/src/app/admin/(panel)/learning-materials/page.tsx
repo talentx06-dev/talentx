@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { FileOrUrlInput } from "@/components/admin/FileOrUrlInput";
 import { api } from "@/lib/api";
 import {
   Download,
@@ -12,8 +13,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Search,
-  Upload,
-  Check,
 } from "lucide-react";
 
 export default function AdminLearningMaterialsPage() {
@@ -34,51 +33,6 @@ export default function AdminLearningMaterialsPage() {
     fileSize: "2.5 MB",
     moduleType: "TECHNICAL_SKILLS" as "GENERAL_SKILLS" | "TECHNICAL_SKILLS" | "EMPLOYABILITY_SKILLS" | "RESUME_BUILDER",
   });
-
-  // Local file upload states
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadingFile, setUploadingFile] = useState(false);
-  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
-
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingFile(true);
-    try {
-      const data = new FormData();
-      data.append("file", file);
-      data.append("folder", "materials");
-
-      const res = await fetch("/api/admin/tallentx/upload-file", {
-        method: "POST",
-        body: data,
-      });
-
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || "Failed to upload file");
-      }
-
-      const sizeStr = file.size > 1024 * 1024
-        ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-        : `${Math.round(file.size / 1024)} KB`;
-
-      setFormData((prev) => ({
-        ...prev,
-        fileUrl: json.url,
-        fileSize: sizeStr,
-        title: prev.title || file.name.replace(/\.[^/.]+$/, ""),
-      }));
-      setUploadedFileName(file.name);
-      showNotification(`"${file.name}" uploaded successfully!`);
-    } catch (err: any) {
-      console.error("Upload error:", err);
-      alert(err.message || "Failed to upload file. Please try again.");
-    } finally {
-      setUploadingFile(false);
-    }
-  };
 
   const showNotification = (msg: string) => {
     setToastMessage(msg);
@@ -118,7 +72,6 @@ export default function AdminLearningMaterialsPage() {
         fileSize: "2.5 MB",
         moduleType: "TECHNICAL_SKILLS",
       });
-      setUploadedFileName(null);
       showNotification("Learning material uploaded! Synced to Student Learning Hub.");
       loadMaterials();
     } catch (err: any) {
@@ -337,48 +290,32 @@ export default function AdminLearningMaterialsPage() {
                 </div>
               </div>
 
-              {/* File URL / Download Path & Local File Browser */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700">PDF File Path / Download URL</label>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadingFile}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="h-3 w-3" />
-                    {uploadingFile ? "Uploading PDF..." : "Browse Local PDF File"}
-                  </button>
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    accept=".pdf,.doc,.docx,application/pdf"
-                    onChange={handleFileSelect}
-                    className="hidden"
-                  />
-                </div>
-                {uploadedFileName && (
-                  <div className="mb-1.5 flex items-center justify-between px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] text-emerald-800">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span>Uploaded: <strong>{uploadedFileName}</strong></span>
-                    </span>
-                    <span className="text-[10px] text-emerald-600 font-medium">Ready</span>
-                  </div>
-                )}
-                <input
-                  type="text"
-                  required
-                  placeholder="/sample-resumes/fullstack-handbook.pdf or browse local PDF"
-                  value={formData.fileUrl}
-                  onChange={(e) => setFormData({ ...formData, fileUrl: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-emerald-600 font-mono text-[11px]"
-                />
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Click <strong>Browse Local PDF File</strong> to choose from your PC, or manually paste / update any URL.
-                </p>
-              </div>
+              <FileOrUrlInput
+                label="PDF File Path / Download URL"
+                value={formData.fileUrl}
+                onChange={(url) => setFormData((prev) => ({ ...prev, fileUrl: url }))}
+                folder="materials"
+                accept=".pdf,.doc,.docx,application/pdf"
+                buttonLabel="Browse Local PDF File"
+                uploadingLabel="Uploading PDF..."
+                placeholder="/sample-resumes/fullstack-handbook.pdf or browse local PDF"
+                required
+                accent="emerald"
+                helperText="Click Browse Local PDF File to choose from your PC, or manually paste / update any URL."
+                onUploaded={({ url, originalName, size }) => {
+                  const sizeStr =
+                    size > 1024 * 1024
+                      ? `${(size / (1024 * 1024)).toFixed(1)} MB`
+                      : `${Math.round(size / 1024)} KB`;
+                  setFormData((prev) => ({
+                    ...prev,
+                    fileUrl: url,
+                    fileSize: sizeStr,
+                    title: prev.title || originalName.replace(/\.[^/.]+$/, ""),
+                  }));
+                  showNotification(`"${originalName}" uploaded successfully!`);
+                }}
+              />
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Description</label>

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { FileOrUrlInput } from "@/components/admin/FileOrUrlInput";
 import { api } from "@/lib/api";
 import {
   FileText,
@@ -14,8 +15,6 @@ import {
   RefreshCw,
   AlertCircle,
   Sparkles,
-  Upload,
-  Check,
 } from "lucide-react";
 
 interface ResumeTemplate {
@@ -50,74 +49,6 @@ export default function AdminResumesPage() {
     fileUrl: "/sample-resumes/software-engineer-resume.pdf",
     previewImageUrl: "https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=600&auto=format&fit=crop&q=80",
   });
-
-  // Local file upload states & refs
-  const pdfInputRef = useRef<HTMLInputElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const [uploadingPdf, setUploadingPdf] = useState(false);
-  const [uploadedPdfName, setUploadedPdfName] = useState<string | null>(null);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [uploadedImageName, setUploadedImageName] = useState<string | null>(null);
-
-  const handleFileUpload = async (
-    file: File,
-    folder: "resumes" | "thumbnails",
-    onSuccess: (url: string, filename: string) => void,
-    setLoadingState: (loading: boolean) => void
-  ) => {
-    setLoadingState(true);
-    try {
-      const data = new FormData();
-      data.append("file", file);
-      data.append("folder", folder);
-
-      const res = await fetch("/api/admin/tallentx/upload-file", {
-        method: "POST",
-        body: data,
-      });
-
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || "Upload failed");
-      }
-
-      onSuccess(json.url, file.name);
-      showNotification(`"${file.name}" uploaded successfully!`);
-    } catch (err: any) {
-      console.error("Upload error:", err);
-      alert(err.message || "Failed to upload file. Please try again.");
-    } finally {
-      setLoadingState(false);
-    }
-  };
-
-  const handlePdfFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    handleFileUpload(
-      file,
-      "resumes",
-      (url, name) => {
-        setFormData((prev) => ({ ...prev, fileUrl: url }));
-        setUploadedPdfName(name);
-      },
-      setUploadingPdf
-    );
-  };
-
-  const handleImageFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    handleFileUpload(
-      file,
-      "thumbnails",
-      (url, name) => {
-        setFormData((prev) => ({ ...prev, previewImageUrl: url }));
-        setUploadedImageName(name);
-      },
-      setUploadingImage
-    );
-  };
 
   const loadTemplates = () => {
     setLoading(true);
@@ -159,8 +90,6 @@ export default function AdminResumesPage() {
         fileUrl: "/sample-resumes/software-engineer-resume.pdf",
         previewImageUrl: "https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=600&auto=format&fit=crop&q=80",
       });
-      setUploadedPdfName(null);
-      setUploadedImageName(null);
       showNotification("New resume template uploaded successfully! Synced to Student Portal.");
       loadTemplates();
     } catch (err: any) {
@@ -437,87 +366,34 @@ export default function AdminResumesPage() {
                 </div>
               </div>
 
-              {/* Preview Image URL (Thumbnail) */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700">Preview Image URL (Thumbnail)</label>
-                  <button
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                    disabled={uploadingImage}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="h-3 w-3" />
-                    {uploadingImage ? "Uploading..." : "Browse Image"}
-                  </button>
-                  <input
-                    type="file"
-                    ref={imageInputRef}
-                    accept="image/*"
-                    onChange={handleImageFileSelect}
-                    className="hidden"
-                  />
-                </div>
-                {uploadedImageName && (
-                  <div className="mb-1.5 flex items-center justify-between px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] text-emerald-800">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span>Uploaded: <strong>{uploadedImageName}</strong></span>
-                    </span>
-                    <span className="text-[10px] text-emerald-600 font-medium">Ready</span>
-                  </div>
-                )}
-                <input
-                  type="text"
-                  placeholder="https://images.unsplash.com/... or browse local file"
-                  value={formData.previewImageUrl}
-                  onChange={(e) => setFormData({ ...formData, previewImageUrl: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#E11D2A] font-mono text-[11px]"
-                />
-              </div>
+              <FileOrUrlInput
+                label="Thumbnail Image / URL"
+                value={formData.previewImageUrl}
+                onChange={(url) => setFormData({ ...formData, previewImageUrl: url })}
+                folder="thumbnails"
+                accept="image/*"
+                buttonLabel="Upload Image"
+                uploadingLabel="Uploading..."
+                placeholder="Upload a thumbnail image or paste URL..."
+                accent="slate"
+                previewType="image"
+                onUploaded={({ originalName }) => showNotification(`"${originalName}" uploaded successfully!`)}
+              />
 
-              {/* PDF File Path / Download URL */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700">PDF File Path / Download URL</label>
-                  <button
-                    type="button"
-                    onClick={() => pdfInputRef.current?.click()}
-                    disabled={uploadingPdf}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#E11D2A] bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="h-3 w-3" />
-                    {uploadingPdf ? "Uploading PDF..." : "Browse Local PDF File"}
-                  </button>
-                  <input
-                    type="file"
-                    ref={pdfInputRef}
-                    accept=".pdf,application/pdf"
-                    onChange={handlePdfFileSelect}
-                    className="hidden"
-                  />
-                </div>
-                {uploadedPdfName && (
-                  <div className="mb-1.5 flex items-center justify-between px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] text-emerald-800">
-                    <span className="flex items-center gap-1.5 truncate">
-                      <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                      <span>Uploaded: <strong>{uploadedPdfName}</strong></span>
-                    </span>
-                    <span className="text-[10px] text-emerald-600 font-medium">Ready</span>
-                  </div>
-                )}
-                <input
-                  type="text"
-                  required
-                  placeholder="/sample-resumes/software-engineer-resume.pdf or browse local PDF"
-                  value={formData.fileUrl}
-                  onChange={(e) => setFormData({ ...formData, fileUrl: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#E11D2A] font-mono text-[11px]"
-                />
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Click <strong>Browse Local PDF File</strong> to choose a PDF from your PC, or manually paste / edit any URL.
-                </p>
-              </div>
+              <FileOrUrlInput
+                label="PDF File Path / Download URL"
+                value={formData.fileUrl}
+                onChange={(url) => setFormData({ ...formData, fileUrl: url })}
+                folder="resumes"
+                accept=".pdf,application/pdf"
+                buttonLabel="Browse Local PDF File"
+                uploadingLabel="Uploading PDF..."
+                placeholder="/sample-resumes/software-engineer-resume.pdf or browse local PDF"
+                required
+                accent="red"
+                helperText="Click Browse Local PDF File to choose a PDF from your PC, or manually paste / edit any URL."
+                onUploaded={({ originalName }) => showNotification(`"${originalName}" uploaded successfully!`)}
+              />
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Description</label>

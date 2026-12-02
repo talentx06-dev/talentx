@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { FileOrUrlInput } from "@/components/admin/FileOrUrlInput";
 import { api } from "@/lib/api";
 import {
   PlayCircle,
@@ -260,19 +261,18 @@ export default function AdminResumeVideosPage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Video URL (Embed/YouTube)</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="https://www.youtube.com/embed/..."
-                  value={formData.videoUrl}
-                  onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#E11D2A] font-mono text-[11px]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Video URL (Embed/YouTube)</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="https://www.youtube.com/embed/..."
+                    value={formData.videoUrl}
+                    onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#E11D2A] font-mono text-[11px]"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Duration Tag</label>
                   <input
@@ -283,17 +283,21 @@ export default function AdminResumeVideosPage() {
                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#E11D2A]"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Thumbnail URL</label>
-                  <input
-                    type="text"
-                    placeholder="https://images.unsplash.com/..."
-                    value={formData.thumbnailUrl}
-                    onChange={(e) => setFormData({ ...formData, thumbnailUrl: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#E11D2A] text-[11px]"
-                  />
-                </div>
               </div>
+
+              <FileOrUrlInput
+                label="Thumbnail Image / URL"
+                value={formData.thumbnailUrl}
+                onChange={(url) => setFormData({ ...formData, thumbnailUrl: url })}
+                folder="thumbnails"
+                accept="image/*"
+                buttonLabel="Upload Thumbnail"
+                uploadingLabel="Uploading..."
+                placeholder="Upload a thumbnail image or paste URL..."
+                accent="red"
+                previewType="image"
+                helperText="Click Upload Thumbnail to choose an image from your device, or paste any image URL."
+              />
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Description</label>

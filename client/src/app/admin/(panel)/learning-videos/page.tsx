@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { FileOrUrlInput } from "@/components/admin/FileOrUrlInput";
 import { api } from "@/lib/api";
 import {
   PlayCircle,
@@ -339,16 +340,19 @@ export default function AdminLearningVideosPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Thumbnail URL</label>
-                <input
-                  type="text"
-                  placeholder="https://images.unsplash.com/..."
-                  value={formData.thumbnailUrl}
-                  onChange={(e) => setFormData({ ...formData, thumbnailUrl: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-indigo-600 text-[11px]"
-                />
-              </div>
+              <FileOrUrlInput
+                label="Thumbnail Image / URL"
+                value={formData.thumbnailUrl}
+                onChange={(url) => setFormData({ ...formData, thumbnailUrl: url })}
+                folder="thumbnails"
+                accept="image/*"
+                buttonLabel="Upload Thumbnail"
+                uploadingLabel="Uploading..."
+                placeholder="Upload a thumbnail image or paste URL..."
+                accent="indigo"
+                previewType="image"
+                helperText="Click Upload Thumbnail to choose an image from your device, or paste any image URL."
+              />
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Description</label>
