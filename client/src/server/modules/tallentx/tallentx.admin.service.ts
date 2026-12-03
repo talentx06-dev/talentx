@@ -222,15 +222,24 @@ export async function createVideo(data: {
   courseId?: number;
   sortOrder?: number;
 }) {
-  return await prisma.trainingVideo.create({ data });
+  const created = await prisma.trainingVideo.create({ data });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return created;
 }
 
 export async function updateVideo(id: number, data: any) {
-  return await prisma.trainingVideo.update({ where: { id }, data });
+  const updated = await prisma.trainingVideo.update({ where: { id }, data });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return updated;
 }
 
 export async function deleteVideo(id: number) {
-  return await prisma.trainingVideo.delete({ where: { id } });
+  const deleted = await prisma.trainingVideo.delete({ where: { id } });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return deleted;
 }
 
 // ─── Resume Templates ────────────────────────────────────────
@@ -247,15 +256,24 @@ export async function createResumeTemplate(data: {
   fileUrl: string;
   previewImageUrl?: string;
 }) {
-  return await prisma.resumeTemplate.create({ data });
+  const created = await prisma.resumeTemplate.create({ data });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return created;
 }
 
 export async function updateResumeTemplate(id: number, data: any) {
-  return await prisma.resumeTemplate.update({ where: { id }, data });
+  const updated = await prisma.resumeTemplate.update({ where: { id }, data });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return updated;
 }
 
 export async function deleteResumeTemplate(id: number) {
-  return await prisma.resumeTemplate.delete({ where: { id } });
+  const deleted = await prisma.resumeTemplate.delete({ where: { id } });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return deleted;
 }
 
 // ─── Learning Materials ──────────────────────────────────────
@@ -282,11 +300,17 @@ export async function createMaterial(data: {
   subcategoryId?: number;
   courseId?: number;
 }) {
-  return await prisma.learningMaterial.create({ data });
+  const created = await prisma.learningMaterial.create({ data });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return created;
 }
 
 export async function deleteMaterial(id: number) {
-  return await prisma.learningMaterial.delete({ where: { id } });
+  const deleted = await prisma.learningMaterial.delete({ where: { id } });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return deleted;
 }
 
 // ─── Categories & Subcategories ──────────────────────────────
@@ -309,7 +333,10 @@ export async function createCategory(data: {
   icon?: string;
   sortOrder?: number;
 }) {
-  return await prisma.learningCategory.create({ data });
+  const created = await prisma.learningCategory.create({ data });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return created;
 }
 
 export async function createSubcategory(data: {
@@ -320,7 +347,10 @@ export async function createSubcategory(data: {
   icon?: string;
   sortOrder?: number;
 }) {
-  return await prisma.learningSubcategory.create({ data });
+  const created = await prisma.learningSubcategory.create({ data });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return created;
 }
 
 export async function deleteCategory(id: number) {
@@ -332,7 +362,10 @@ export async function deleteCategory(id: number) {
     prisma.course.deleteMany({ where: { categoryId: id } }),
     prisma.learningSubcategory.deleteMany({ where: { categoryId: id } }),
   ]);
-  return await prisma.learningCategory.delete({ where: { id } });
+  const deleted = await prisma.learningCategory.delete({ where: { id } });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return deleted;
 }
 
 export async function deleteSubcategory(id: number) {
@@ -342,7 +375,10 @@ export async function deleteSubcategory(id: number) {
     prisma.assessment.deleteMany({ where: { subcategoryId: id } }),
     prisma.course.deleteMany({ where: { subcategoryId: id } }),
   ]);
-  return await prisma.learningSubcategory.delete({ where: { id } });
+  const deleted = await prisma.learningSubcategory.delete({ where: { id } });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return deleted;
 }
 
 // ─── Assessments & Questions ──────────────────────────────────
@@ -508,7 +544,7 @@ export async function addQuestion(assessmentId: number, data: {
   sortOrder?: number;
   options: { optionText: string; isCorrect: boolean; sortOrder?: number }[];
 }) {
-  return await prisma.question.create({
+  const created = await prisma.question.create({
     data: {
       assessmentId,
       questionText: data.questionText,
@@ -525,10 +561,16 @@ export async function addQuestion(assessmentId: number, data: {
     },
     include: { options: true },
   });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return created;
 }
 
 export async function deleteQuestion(id: number) {
-  return await prisma.question.delete({ where: { id } });
+  const deleted = await prisma.question.delete({ where: { id } });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return deleted;
 }
 
 // ─── Quiz Results / Attempts ──────────────────────────────────

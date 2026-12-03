@@ -230,6 +230,8 @@ export interface StudentDashboardData {
     totalModules: number;
     completedCourses: number;
     pendingQuizzes: number;
+    pendingQuizSlug?: string | null;
+    pendingQuizTitle?: string | null;
     overallProgress: number; // percentage
   };
   recentMaterials: LearningMaterial[];

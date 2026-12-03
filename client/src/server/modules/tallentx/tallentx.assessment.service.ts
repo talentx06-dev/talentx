@@ -1,6 +1,8 @@
 import { randomInt } from "node:crypto";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../utils/http-error";
+import { invalidateStudentDashboardCache } from "./tallentx.student.service";
+import { invalidateAdminStatsCache } from "./tallentx.admin.service";
 
 /** Fisher-Yates shuffle using cryptographic randomness so every student gets a unique question order. */
 function shuffleArray<T>(items: T[]): T[] {
@@ -332,6 +334,9 @@ export async function submitQuizAnswers(slug: string, userId: number, input: Qui
 
     return createdAttempt;
   });
+
+  invalidateStudentDashboardCache(userId);
+  invalidateAdminStatsCache();
 
   return {
     attempt: {

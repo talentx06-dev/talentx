@@ -32,9 +32,8 @@ export async function getStudentDashboard(userId: number) {
 
   // Fetch all counts & dashboard content concurrently in parallel
   const [
-    totalSubcategories,
+    totalCourses,
     totalVideos,
-    totalAssessments,
     totalMaterials,
     userAttempts,
     passedAttemptsCount,
@@ -43,9 +42,8 @@ export async function getStudentDashboard(userId: number) {
     recentVideos,
     assessments,
   ] = await Promise.all([
-    prisma.learningSubcategory.count({ where: { isActive: true } }),
+    prisma.course.count({ where: { isActive: true } }),
     prisma.trainingVideo.count({ where: { isActive: true } }),
-    prisma.assessment.count({ where: { isActive: true, isPrivateLink: false } }),
     prisma.learningMaterial.count({ where: { isActive: true } }),
     prisma.quizAttempt.findMany({
       where: { userId },
@@ -95,11 +93,17 @@ export async function getStudentDashboard(userId: number) {
     }),
   ]);
 
-  const totalModules = totalSubcategories + totalVideos + totalAssessments + totalMaterials;
+  const runnableAssessments = assessments.filter((a) => a._count.questions > 0);
+  const pendingAssessmentList = runnableAssessments.filter((a) => !a.attempts || a.attempts.length === 0);
+  const passedPublicCount = runnableAssessments.filter((a) => a.attempts?.some((att) => att.isPassed)).length;
+
+  const totalModules = totalVideos + totalMaterials + totalCourses + runnableAssessments.length;
   const completedCourses = Math.max(passedAttemptsCount, completedProgressCount);
-  const pendingQuizzes = Math.max(0, totalAssessments - userAttempts.length);
-  const overallProgress = totalAssessments > 0
-    ? Math.min(100, Math.round((passedAttemptsCount / totalAssessments) * 100))
+  const pendingQuizzes = pendingAssessmentList.length;
+  const pendingQuizSlug = pendingAssessmentList[0]?.slug ?? null;
+  const pendingQuizTitle = pendingAssessmentList[0]?.title ?? null;
+  const overallProgress = runnableAssessments.length > 0
+    ? Math.min(100, Math.round((passedPublicCount / runnableAssessments.length) * 100))
     : 0;
 
   const result = {
@@ -108,6 +112,8 @@ export async function getStudentDashboard(userId: number) {
       totalModules,
       completedCourses,
       pendingQuizzes,
+      pendingQuizSlug,
+      pendingQuizTitle,
       overallProgress,
     },
     recentMaterials,

@@ -40,7 +40,7 @@ export default function StudentDashboardPage() {
     }
 
     if (user) {
-      api<StudentDashboardData>("/student/dashboard")
+      api<StudentDashboardData>("/student/dashboard", { skipCache: true })
         .then((res) => {
           setData(res);
         })
@@ -62,10 +62,12 @@ export default function StudentDashboardPage() {
 
   const profile = user?.studentProfile || data?.student?.studentProfile;
   const stats = data?.stats || {
-    totalModules: 14,
-    completedCourses: 1,
-    pendingQuizzes: 3,
-    overallProgress: 25,
+    totalModules: 0,
+    completedCourses: 0,
+    pendingQuizzes: 0,
+    pendingQuizSlug: null,
+    pendingQuizTitle: null,
+    overallProgress: 0,
   };
 
   return (
@@ -134,7 +136,7 @@ export default function StudentDashboardPage() {
             <div className="w-full bg-slate-800/80 rounded-full h-2.5 overflow-hidden">
               <div
                 className="bg-gradient-to-r from-[#E11D2A] to-red-500 h-full rounded-full transition-all duration-1000 ease-out"
-                style={{ width: `${Math.max(5, stats.overallProgress)}%` }}
+                style={{ width: `${stats.overallProgress}%` }}
               />
             </div>
           </div>
@@ -164,15 +166,35 @@ export default function StudentDashboardPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex items-center gap-3.5">
-            <div className="h-11 w-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Clock className="h-5 w-5" />
+          {stats.pendingQuizzes > 0 && stats.pendingQuizSlug ? (
+            <Link
+              href={`/assessments/${stats.pendingQuizSlug}`}
+              className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 hover:border-amber-300 hover:shadow-md transition-all flex items-center gap-3.5 group"
+            >
+              <div className="h-11 w-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Pending Quizzes</p>
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <p className="text-xl font-bold text-slate-900">{stats.pendingQuizzes}</p>
+                  <span className="text-[11px] font-semibold text-[#E11D2A] group-hover:translate-x-0.5 transition-transform truncate">
+                    Start quiz →
+                  </span>
+                </div>
+              </div>
+            </Link>
+          ) : (
+            <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex items-center gap-3.5">
+              <div className="h-11 w-11 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Pending Quizzes</p>
+                <p className="text-xl font-bold text-slate-900 mt-0.5">0</p>
+              </div>
             </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Pending Quizzes</p>
-              <p className="text-xl font-bold text-slate-900 mt-0.5">{stats.pendingQuizzes}</p>
-            </div>
-          </div>
+          )}
 
           <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200/80 flex items-center gap-3.5">
             <div className="h-11 w-11 rounded-lg bg-red-50 text-[#E11D2A] flex items-center justify-center shrink-0">
