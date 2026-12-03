@@ -1,7 +1,78 @@
+import { randomInt } from "node:crypto";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../utils/http-error";
 
-export async function getAssessmentBySlug(slug: string, userId?: number) {
+/** Fisher-Yates shuffle using cryptographic randomness so every student gets a unique question order. */
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function parseAllowedEmails(raw?: string | null): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[\s,;]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e.includes("@"));
+}
+
+async function verifyAssessmentAccess(
+  assessment: {
+    isPrivateLink: boolean;
+    shareToken: string | null;
+    allowedEmails: string | null;
+    isActive: boolean;
+  },
+  userId?: number,
+  inviteToken?: string
+) {
+  if (!assessment.isActive) {
+    throw new HttpError(404, "Assessment is not currently active.");
+  }
+
+  let user: { email: string; role: string } | null = null;
+  if (userId) {
+    user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, role: true },
+    });
+  }
+
+  const isAdmin = user?.role === "ADMIN";
+  if (isAdmin) return;
+
+  if (assessment.isPrivateLink) {
+    if (!inviteToken || !assessment.shareToken || inviteToken !== assessment.shareToken) {
+      throw new HttpError(
+        403,
+        "This assessment is private. Please open it using the test invite link shared with you.",
+        "PRIVATE_ASSESSMENT"
+      );
+    }
+
+    const allowedList = parseAllowedEmails(assessment.allowedEmails);
+    if (allowedList.length > 0 && user) {
+      if (!allowedList.includes(user.email.toLowerCase())) {
+        throw new HttpError(
+          403,
+          "Access denied: This test link is restricted to invited student email addresses.",
+          "EMAIL_NOT_ALLOWED"
+        );
+      }
+    }
+  }
+}
+
+function sanitizeAssessmentPublic<T extends { allowedEmails?: unknown; shareToken?: unknown }>(assessment: T) {
+  const { allowedEmails: _emails, shareToken: _token, ...safe } = assessment;
+  return safe;
+}
+
+export async function getAssessmentBySlug(slug: string, userId?: number, inviteToken?: string) {
   const assessment = await prisma.assessment.findUnique({
     where: { slug },
     include: {
@@ -28,10 +99,42 @@ export async function getAssessmentBySlug(slug: string, userId?: number) {
   });
 
   if (!assessment) throw new HttpError(404, "Assessment not found");
-  return assessment;
+  await verifyAssessmentAccess(assessment, userId, inviteToken);
+  return sanitizeAssessmentPublic(assessment);
 }
 
-export async function previewAssessmentQuestions(slug: string) {
+export async function getAssessmentByShareToken(shareToken: string, userId?: number) {
+  const assessment = await prisma.assessment.findUnique({
+    where: { shareToken },
+    include: {
+      category: { select: { id: true, name: true, moduleType: true } },
+      subcategory: { select: { id: true, name: true, slug: true } },
+      _count: { select: { questions: true } },
+      attempts: userId
+        ? {
+            where: { userId },
+            orderBy: { completedAt: "desc" },
+            take: 3,
+            select: {
+              id: true,
+              score: true,
+              totalMarks: true,
+              percentage: true,
+              isPassed: true,
+              timeSpentSeconds: true,
+              completedAt: true,
+            },
+          }
+        : false,
+    },
+  });
+
+  if (!assessment) throw new HttpError(404, "Test link not found or expired.");
+  await verifyAssessmentAccess(assessment, userId, shareToken);
+  return sanitizeAssessmentPublic(assessment);
+}
+
+export async function previewAssessmentQuestions(slug: string, userId?: number, inviteToken?: string) {
   const assessment = await prisma.assessment.findUnique({
     where: { slug },
     select: {
@@ -39,6 +142,11 @@ export async function previewAssessmentQuestions(slug: string) {
       title: true,
       slug: true,
       skillCategory: true,
+      isActive: true,
+      isPrivateLink: true,
+      shareToken: true,
+      allowedEmails: true,
+      shuffleQuestions: true,
       questions: {
         orderBy: { sortOrder: "asc" },
         select: {
@@ -57,10 +165,21 @@ export async function previewAssessmentQuestions(slug: string) {
   });
 
   if (!assessment) throw new HttpError(404, "Assessment not found");
-  return assessment;
+  await verifyAssessmentAccess(assessment, userId, inviteToken);
+  if (assessment.isPrivateLink) {
+    throw new HttpError(403, "Question preview is disabled for invite-only tests.");
+  }
+  const questions = assessment.shuffleQuestions
+    ? shuffleArray(assessment.questions)
+    : assessment.questions;
+
+  return {
+    ...sanitizeAssessmentPublic(assessment),
+    questions,
+  };
 }
 
-export async function getQuestionsForQuiz(slug: string) {
+export async function getQuestionsForQuiz(slug: string, userId?: number, inviteToken?: string) {
   const assessment = await prisma.assessment.findUnique({
     where: { slug },
     select: {
@@ -70,6 +189,11 @@ export async function getQuestionsForQuiz(slug: string) {
       durationMinutes: true,
       passingScore: true,
       skillCategory: true,
+      isActive: true,
+      isPrivateLink: true,
+      shareToken: true,
+      allowedEmails: true,
+      shuffleQuestions: true,
       questions: {
         orderBy: { sortOrder: "asc" },
         select: {
@@ -88,12 +212,24 @@ export async function getQuestionsForQuiz(slug: string) {
   });
 
   if (!assessment) throw new HttpError(404, "Assessment not found");
-  return assessment;
+  await verifyAssessmentAccess(assessment, userId, inviteToken);
+
+  // Shuffle all questions for every student
+  const shuffledQuestions =
+    assessment.shuffleQuestions !== false
+      ? shuffleArray(assessment.questions)
+      : assessment.questions;
+
+  return {
+    ...sanitizeAssessmentPublic(assessment),
+    questions: shuffledQuestions,
+  };
 }
 
 export interface QuizSubmissionInput {
   answers: { questionId: number; selectedOptionId?: number | null }[];
   timeSpentSeconds: number;
+  inviteToken?: string;
 }
 
 export async function submitQuizAnswers(slug: string, userId: number, input: QuizSubmissionInput) {
@@ -110,6 +246,7 @@ export async function submitQuizAnswers(slug: string, userId: number, input: Qui
   });
 
   if (!assessment) throw new HttpError(404, "Assessment not found");
+  await verifyAssessmentAccess(assessment, userId, input.inviteToken);
 
   const answersMap = new Map<number, number | null>();
   input.answers.forEach((ans) => {

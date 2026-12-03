@@ -18,6 +18,9 @@ const createAssessmentSchema = z.object({
   badgeText: z.string().optional(),
   trainingVideoUrl: z.string().optional(),
   passingScore: z.number().int().min(1).max(100).optional(),
+  isPrivateLink: z.boolean().optional(),
+  shuffleQuestions: z.boolean().optional(),
+  allowedEmails: z.string().optional(),
 });
 
 export const { GET, POST, PUT, PATCH, DELETE } = methods({

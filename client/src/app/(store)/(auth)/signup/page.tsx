@@ -46,6 +46,8 @@ function SignupForm() {
     }
     if (!password || password.length < 8) {
       errors.password = "Password must be at least 8 characters";
+    } else if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      errors.password = "Password must include at least 1 letter and 1 number";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -80,20 +82,30 @@ function SignupForm() {
     }
   };
 
+  const isTestInvite = redirectUrl.startsWith("/test/") || redirectUrl.startsWith("/assessments/");
+
   return (
     <div className="mx-auto flex min-h-[75vh] max-w-md flex-col justify-center px-4 py-12 sm:px-6">
       <div className="rounded-xl border border-sage-200 bg-white p-6 sm:p-8 shadow-sm">
         <div className="text-center">
           <span className="text-[10px] uppercase tracking-[0.4em] text-[#E11D2A] font-bold">
-            Join TalentX
+            {isTestInvite ? "Assessment Test Invite" : "Join TalentX"}
           </span>
           <h1 className="mt-1 font-display text-3xl font-semibold tracking-wide text-ink sm:text-4xl">
             Create Student Account
           </h1>
           <p className="mt-2 text-xs text-ink/65">
-            Prepare for placements, build ATS resumes and complete cognitive assessments.
+            {isTestInvite
+              ? "Sign up below to start your invited test. Already have an account? Use Sign In at the bottom."
+              : "Prepare for placements, build ATS resumes and complete cognitive assessments."}
           </p>
         </div>
+
+        {isTestInvite && (
+          <div className="mt-4 rounded-lg bg-red-50/70 border border-red-200 px-3.5 py-2.5 text-[11px] text-slate-700 text-center">
+            You&apos;ve opened a shared TalentX test link. Complete quick sign up below to launch your shuffled test.
+          </div>
+        )}
 
         {generalError && (
           <div className="mt-4 rounded-md bg-sale/10 border border-sale/30 p-3 text-xs text-sale">

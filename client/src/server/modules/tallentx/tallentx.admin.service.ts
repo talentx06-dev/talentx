@@ -1,5 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../utils/http-error";
+import { invalidateStudentDashboardCache } from "./tallentx.student.service";
+
+const generateShareToken = () => randomBytes(8).toString("hex");
 
 let adminStatsCache: { data: any; timestamp: number } | null = null;
 const ADMIN_STATS_TTL_MS = 15_000;
@@ -307,7 +311,7 @@ export async function deleteSubcategory(id: number) {
 // ─── Assessments & Questions ──────────────────────────────────
 
 export async function listAssessments() {
-  return await prisma.assessment.findMany({
+  const assessments = await prisma.assessment.findMany({
     include: {
       category: { select: { name: true } },
       subcategory: { select: { name: true } },
@@ -315,6 +319,23 @@ export async function listAssessments() {
     },
     orderBy: { createdAt: "desc" },
   });
+
+  // Backfill shareToken for any existing assessments created prior to link-sharing support
+  const missing = assessments.filter((a) => !a.shareToken);
+  if (missing.length > 0) {
+    await Promise.all(
+      missing.map(async (a) => {
+        const token = generateShareToken();
+        a.shareToken = token;
+        await prisma.assessment.update({
+          where: { id: a.id },
+          data: { shareToken: token },
+        });
+      })
+    );
+  }
+
+  return assessments;
 }
 
 export async function getAssessmentWithQuestions(id: number) {
@@ -351,6 +372,9 @@ export async function createAssessment(data: {
   badgeText?: string;
   trainingVideoUrl?: string;
   passingScore?: number;
+  isPrivateLink?: boolean;
+  shuffleQuestions?: boolean;
+  allowedEmails?: string;
 }) {
   const baseSlug =
     data.slug && data.slug.trim()
@@ -374,7 +398,7 @@ export async function createAssessment(data: {
       ? data.coveredSkills
       : ["Problem Solving", "Core Fundamentals", "Applied Concepts"];
 
-  return await prisma.assessment.create({
+  const created = await prisma.assessment.create({
     data: {
       title: data.title,
       slug,
@@ -389,18 +413,40 @@ export async function createAssessment(data: {
       badgeText: data.badgeText || "Skill Certified",
       trainingVideoUrl: data.trainingVideoUrl,
       passingScore: data.passingScore || 65,
+      isPrivateLink: Boolean(data.isPrivateLink),
+      shareToken: generateShareToken(),
+      shuffleQuestions: data.shuffleQuestions ?? true,
+      allowedEmails: data.allowedEmails?.trim() || null,
     },
   });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return created;
 }
 
 export async function updateAssessment(id: number, data: any) {
-  return await prisma.assessment.update({
+  const { regenerateShareToken, ...rest } = data || {};
+  const existing = await prisma.assessment.findUnique({ where: { id }, select: { shareToken: true } });
+
+  const updatePayload: any = {
+    ...rest,
+    coveredSkills: rest.coveredSkills ? (rest.coveredSkills as any) : undefined,
+  };
+
+  if (typeof rest.allowedEmails === "string") {
+    updatePayload.allowedEmails = rest.allowedEmails.trim() || null;
+  }
+
+  if (regenerateShareToken || !existing?.shareToken) {
+    updatePayload.shareToken = generateShareToken();
+  }
+
+  const updated = await prisma.assessment.update({
     where: { id },
-    data: {
-      ...data,
-      coveredSkills: data.coveredSkills ? (data.coveredSkills as any) : undefined,
-    },
+    data: updatePayload,
   });
+  invalidateStudentDashboardCache();
+  return updated;
 }
 
 export async function deleteAssessment(id: number) {
@@ -412,7 +458,10 @@ export async function deleteAssessment(id: number) {
     await prisma.questionOption.deleteMany({ where: { questionId: { in: questionIds } } });
     await prisma.question.deleteMany({ where: { id: { in: questionIds } } });
   }
-  return await prisma.assessment.delete({ where: { id } });
+  const deleted = await prisma.assessment.delete({ where: { id } });
+  invalidateStudentDashboardCache();
+  invalidateAdminStatsCache();
+  return deleted;
 }
 
 export async function addQuestion(assessmentId: number, data: {

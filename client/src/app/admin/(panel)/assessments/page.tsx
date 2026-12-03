@@ -20,6 +20,12 @@ import {
   Layers,
   AlertCircle,
   Search,
+  Share2,
+  Copy,
+  Lock,
+  Globe,
+  Shuffle,
+  Link2,
 } from "lucide-react";
 
 interface Subcategory {
@@ -51,6 +57,15 @@ export default function AdminAssessmentsPage() {
   const [selectedAssessment, setSelectedAssessment] = useState<any | null>(null);
   const [questionsModalOpen, setQuestionsModalOpen] = useState(false);
 
+  // Share Test Link Modal (Google-Drive style)
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareAssessment, setShareAssessment] = useState<any | null>(null);
+  const [shareIsPrivate, setShareIsPrivate] = useState(true);
+  const [shareShuffle, setShareShuffle] = useState(true);
+  const [shareAllowedEmails, setShareAllowedEmails] = useState("");
+  const [savingShare, setSavingShare] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
   // Filter & Search
   const [selectedModule, setSelectedModule] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -70,6 +85,9 @@ export default function AdminAssessmentsPage() {
     coveredSkills: "",
     passingScore: 65,
     trainingVideoUrl: "",
+    isPrivateLink: false,
+    shuffleQuestions: true,
+    allowedEmails: "",
   });
 
   // Edit Assessment Form
@@ -87,6 +105,9 @@ export default function AdminAssessmentsPage() {
     coveredSkills: "",
     passingScore: 65,
     trainingVideoUrl: "",
+    isPrivateLink: false,
+    shuffleQuestions: true,
+    allowedEmails: "",
   });
 
   // New Question Form
@@ -220,6 +241,9 @@ export default function AdminAssessmentsPage() {
         coveredSkills: "",
         passingScore: 65,
         trainingVideoUrl: "",
+        isPrivateLink: false,
+        shuffleQuestions: true,
+        allowedEmails: "",
       });
       showNotification("New assessment created! Successfully linked to track.");
       loadData();
@@ -250,8 +274,72 @@ export default function AdminAssessmentsPage() {
       coveredSkills: skillsText,
       passingScore: ass.passingScore || 60,
       trainingVideoUrl: ass.trainingVideoUrl || "",
+      isPrivateLink: Boolean(ass.isPrivateLink),
+      shuffleQuestions: ass.shuffleQuestions ?? true,
+      allowedEmails: ass.allowedEmails || "",
     });
     setShowEditModal(true);
+  };
+
+  // Open Google-Drive-style Share Modal
+  const handleOpenShare = (ass: any) => {
+    setShareAssessment(ass);
+    setShareIsPrivate(Boolean(ass.isPrivateLink));
+    setShareShuffle(ass.shuffleQuestions ?? true);
+    setShareAllowedEmails(ass.allowedEmails || "");
+    setCopiedLink(false);
+    setShareModalOpen(true);
+  };
+
+  const getShareUrl = (ass: any) => {
+    if (!ass?.shareToken) return "";
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    return `${origin}/test/${ass.shareToken}`;
+  };
+
+  const handleCopyShareLink = async (ass: any) => {
+    const url = getShareUrl(ass);
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      showNotification("Test invite link copied to clipboard!");
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      alert(`Copy this test link:\n${url}`);
+    }
+  };
+
+  const handleSaveShareSettings = async (regenerateToken = false) => {
+    if (!shareAssessment) return;
+    setSavingShare(true);
+    try {
+      const res = await api<{ assessment: any }>(`/admin/tallentx/assessments/${shareAssessment.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          isPrivateLink: shareIsPrivate,
+          shuffleQuestions: shareShuffle,
+          allowedEmails: shareAllowedEmails,
+          regenerateShareToken: regenerateToken,
+        }),
+      });
+      setShareAssessment(res.assessment);
+      setAssessments((prev) =>
+        prev.map((a) => (a.id === res.assessment.id ? { ...a, ...res.assessment } : a))
+      );
+      showNotification(
+        regenerateToken
+          ? "New test link generated and settings saved!"
+          : shareIsPrivate
+          ? "Saved! Test is now link-only (hidden from general Learning Hub)."
+          : "Saved! Test is now public in Learning Hub."
+      );
+    } catch (err: any) {
+      console.error("Failed to save share settings:", err);
+      alert(err?.message || "Failed to update sharing settings.");
+    } finally {
+      setSavingShare(false);
+    }
   };
 
   const handleUpdateAssessment = async (e: React.FormEvent) => {
@@ -489,7 +577,7 @@ export default function AdminAssessmentsPage() {
               className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
             >
               <div>
-                {/* Track Link Badge */}
+                {/* Track Link Badge & Visibility */}
                 <div className="flex flex-wrap items-center gap-1.5 mb-3">
                   {ass.category?.name ? (
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 flex items-center gap-1">
@@ -513,6 +601,26 @@ export default function AdminAssessmentsPage() {
                   </span>
                 </div>
 
+                <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                  {ass.isPrivateLink ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
+                      <Lock className="h-2.5 w-2.5" />
+                      Link-Only Test
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 inline-flex items-center gap-1">
+                      <Globe className="h-2.5 w-2.5" />
+                      Public in Hub
+                    </span>
+                  )}
+                  {ass.shuffleQuestions !== false && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-100 inline-flex items-center gap-1">
+                      <Shuffle className="h-2.5 w-2.5" />
+                      Shuffled
+                    </span>
+                  )}
+                </div>
+
                 <h3 className="text-base font-bold text-slate-900 line-clamp-1">{ass.title}</h3>
                 <p className="text-xs text-[#E11D2A] font-semibold mt-0.5">{ass.skillCategory}</p>
                 <p className="text-xs text-slate-500 mt-2 line-clamp-2">{ass.summary}</p>
@@ -533,13 +641,13 @@ export default function AdminAssessmentsPage() {
                 </div>
               </div>
 
-              {/* Action Buttons: Edit, Questions, Delete */}
+              {/* Action Buttons: Edit, MCQs, Share Link, Delete */}
               <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(ass)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
                     title="Edit assessment and change track link"
                   >
                     <Edit className="h-3.5 w-3.5 text-blue-600" />
@@ -548,10 +656,19 @@ export default function AdminAssessmentsPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenQuestions(ass.id)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-colors cursor-pointer"
                   >
                     <HelpCircle className="h-3.5 w-3.5" />
                     MCQs ({ass._count?.questions || 0})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenShare(ass)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition-colors cursor-pointer"
+                    title="Get Google Drive-style shareable test link"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Share Link
                   </button>
                 </div>
                 <button
@@ -744,6 +861,63 @@ export default function AdminAssessmentsPage() {
                 />
               </div>
 
+              {/* Publish Access & Question Shuffle Settings */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-[#E11D2A]" />
+                  Test Visibility & Shuffling
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label
+                    className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 text-xs transition-all ${
+                      !formData.isPrivateLink
+                        ? "bg-white border-indigo-400 ring-1 ring-indigo-300"
+                        : "bg-white/60 border-slate-200"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="createVisibility"
+                      checked={!formData.isPrivateLink}
+                      onChange={() => setFormData({ ...formData, isPrivateLink: false })}
+                      className="mt-0.5 accent-indigo-600"
+                    />
+                    <div>
+                      <strong className="block text-slate-900">Public in Learning Hub</strong>
+                      <span className="text-[11px] text-slate-500">Visible to all students</span>
+                    </div>
+                  </label>
+                  <label
+                    className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 text-xs transition-all ${
+                      formData.isPrivateLink
+                        ? "bg-white border-amber-400 ring-1 ring-amber-300"
+                        : "bg-white/60 border-slate-200"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="createVisibility"
+                      checked={formData.isPrivateLink}
+                      onChange={() => setFormData({ ...formData, isPrivateLink: true })}
+                      className="mt-0.5 accent-amber-600"
+                    />
+                    <div>
+                      <strong className="block text-slate-900">Private Share Link Only</strong>
+                      <span className="text-[11px] text-slate-500">Hidden from Hub; open via invite link</span>
+                    </div>
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={formData.shuffleQuestions}
+                    onChange={(e) => setFormData({ ...formData, shuffleQuestions: e.target.checked })}
+                    className="rounded accent-[#E11D2A]"
+                  />
+                  <span>Shuffle all questions automatically for every student</span>
+                </label>
+              </div>
+
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -923,6 +1097,63 @@ export default function AdminAssessmentsPage() {
                   onChange={(e) => setEditFormData({ ...editFormData, trainingVideoUrl: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none focus:border-[#E11D2A] text-[11px] font-mono"
                 />
+              </div>
+
+              {/* Publish Access & Question Shuffle Settings */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <span className="text-[11px] font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-[#E11D2A]" />
+                  Test Visibility & Shuffling
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label
+                    className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 text-xs transition-all ${
+                      !editFormData.isPrivateLink
+                        ? "bg-white border-indigo-400 ring-1 ring-indigo-300"
+                        : "bg-white/60 border-slate-200"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="editVisibility"
+                      checked={!editFormData.isPrivateLink}
+                      onChange={() => setEditFormData({ ...editFormData, isPrivateLink: false })}
+                      className="mt-0.5 accent-indigo-600"
+                    />
+                    <div>
+                      <strong className="block text-slate-900">Public in Learning Hub</strong>
+                      <span className="text-[11px] text-slate-500">Visible to all students</span>
+                    </div>
+                  </label>
+                  <label
+                    className={`p-3 rounded-xl border cursor-pointer flex items-start gap-2.5 text-xs transition-all ${
+                      editFormData.isPrivateLink
+                        ? "bg-white border-amber-400 ring-1 ring-amber-300"
+                        : "bg-white/60 border-slate-200"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="editVisibility"
+                      checked={editFormData.isPrivateLink}
+                      onChange={() => setEditFormData({ ...editFormData, isPrivateLink: true })}
+                      className="mt-0.5 accent-amber-600"
+                    />
+                    <div>
+                      <strong className="block text-slate-900">Private Share Link Only</strong>
+                      <span className="text-[11px] text-slate-500">Hidden from Hub; open via invite link</span>
+                    </div>
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={editFormData.shuffleQuestions}
+                    onChange={(e) => setEditFormData({ ...editFormData, shuffleQuestions: e.target.checked })}
+                    className="rounded accent-[#E11D2A]"
+                  />
+                  <span>Shuffle all questions automatically for every student</span>
+                </label>
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -1118,6 +1349,183 @@ export default function AdminAssessmentsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Google-Drive-Style Share Test Link Modal ─────────────────── */}
+      {shareModalOpen && shareAssessment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                  <Share2 className="h-3 w-3" />
+                  Share Test Link
+                </span>
+                <h3 className="mt-1 text-base font-bold text-slate-900">
+                  {shareAssessment.title}
+                </h3>
+              </div>
+              <button
+                onClick={() => setShareModalOpen(false)}
+                className="h-8 w-8 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center font-bold text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-5">
+              {/* General Access (Google Drive style) */}
+              <div className="space-y-2.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  General Access (Who can see this test?)
+                </label>
+                <div className="space-y-2">
+                  <label
+                    className={`p-3.5 rounded-2xl border cursor-pointer flex items-start gap-3 text-xs transition-all ${
+                      shareIsPrivate
+                        ? "bg-amber-50/70 border-amber-400 ring-1 ring-amber-300"
+                        : "bg-slate-50 border-slate-200 hover:bg-white"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="shareVisibility"
+                      checked={shareIsPrivate}
+                      onChange={() => setShareIsPrivate(true)}
+                      className="mt-0.5 accent-amber-600"
+                    />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                        <Lock className="h-3.5 w-3.5 text-amber-600" />
+                        Restricted / Link-Only Test (Selected Students)
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Hidden from the Learning Hub & Dashboard. Only students who receive your link can access it.
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`p-3.5 rounded-2xl border cursor-pointer flex items-start gap-3 text-xs transition-all ${
+                      !shareIsPrivate
+                        ? "bg-indigo-50/70 border-indigo-400 ring-1 ring-indigo-300"
+                        : "bg-slate-50 border-slate-200 hover:bg-white"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="shareVisibility"
+                      checked={!shareIsPrivate}
+                      onChange={() => setShareIsPrivate(false)}
+                      className="mt-0.5 accent-indigo-600"
+                    />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                        <Globe className="h-3.5 w-3.5 text-indigo-600" />
+                        Public (All Students in Learning Hub)
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Visible inside Learning Hub for every registered student, plus accessible via the link below.
+                      </p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Shuffle Questions Toggle */}
+              <div className="p-3.5 rounded-2xl bg-purple-50/60 border border-purple-200/80">
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={shareShuffle}
+                    onChange={(e) => setShareShuffle(e.target.checked)}
+                    className="mt-0.5 accent-purple-600"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <Shuffle className="h-3.5 w-3.5 text-purple-600" />
+                      Shuffle all questions for every student
+                    </span>
+                    <span className="text-[11px] text-slate-600 block mt-0.5">
+                      Each student receives the MCQs in a different randomized sequence.
+                    </span>
+                  </div>
+                </label>
+              </div>
+
+              {/* Optional Allowed Student Emails */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Allowed Student Emails (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Leave blank so anyone with the link can sign up & take the test, OR enter specific emails separated by commas..."
+                  value={shareAllowedEmails}
+                  onChange={(e) => setShareAllowedEmails(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-800 outline-none focus:border-[#E11D2A] resize-none"
+                />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  If left empty, anyone who opens the link will be asked to Sign Up (or Sign In if they already have an account) to take the test.
+                </p>
+              </div>
+
+              {/* Copyable Share Link Box */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Link2 className="h-3.5 w-3.5 text-[#E11D2A]" />
+                    Shareable Test Invite Link
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveShareSettings(true)}
+                    disabled={savingShare}
+                    className="text-[11px] font-semibold text-slate-500 hover:text-[#E11D2A] cursor-pointer disabled:opacity-50"
+                  >
+                    Regenerate Link
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={getShareUrl(shareAssessment)}
+                    onClick={(e) => (e.target as HTMLInputElement).select()}
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-mono text-slate-700 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleCopyShareLink(shareAssessment)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B132B] hover:bg-[#152243] text-white text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                  >
+                    {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedLink ? "Copied!" : "Copy Link"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShareModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveShareSettings(false)}
+                  disabled={savingShare}
+                  className="px-5 py-2 rounded-full bg-[#E11D2A] hover:bg-[#C91824] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {savingShare ? "Saving..." : "Save Share Settings"}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

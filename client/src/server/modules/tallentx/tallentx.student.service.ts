@@ -45,7 +45,7 @@ export async function getStudentDashboard(userId: number) {
   ] = await Promise.all([
     prisma.learningSubcategory.count({ where: { isActive: true } }),
     prisma.trainingVideo.count({ where: { isActive: true } }),
-    prisma.assessment.count({ where: { isActive: true } }),
+    prisma.assessment.count({ where: { isActive: true, isPrivateLink: false } }),
     prisma.learningMaterial.count({ where: { isActive: true } }),
     prisma.quizAttempt.findMany({
       where: { userId },
@@ -82,7 +82,7 @@ export async function getStudentDashboard(userId: number) {
       },
     }),
     prisma.assessment.findMany({
-      where: { isActive: true },
+      where: { isActive: true, isPrivateLink: false },
       include: {
         attempts: {
           where: { userId },

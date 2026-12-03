@@ -7,7 +7,8 @@ const slugParams = z.object({
 });
 
 export const { GET, POST, PUT, PATCH, DELETE } = methods({
-  GET: route({ params: slugParams }, async (ctx) => {
-    return { assessment: await previewAssessmentQuestions(ctx.params.slug) };
+  GET: route({ auth: "optional", params: slugParams }, async (ctx) => {
+    const inviteToken = ctx.url.searchParams.get("invite") || undefined;
+    return { assessment: await previewAssessmentQuestions(ctx.params.slug, ctx.user?.id, inviteToken) };
   }),
 });

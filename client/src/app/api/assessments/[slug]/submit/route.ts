@@ -14,6 +14,7 @@ const submitSchema = z.object({
     })
   ),
   timeSpentSeconds: z.number().int().min(0),
+  inviteToken: z.string().optional(),
 });
 
 export const { GET, POST, PUT, PATCH, DELETE } = methods({

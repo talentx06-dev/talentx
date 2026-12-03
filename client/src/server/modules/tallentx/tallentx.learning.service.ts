@@ -50,7 +50,7 @@ export async function getGeneralSkillsData(userId?: number) {
             orderBy: { createdAt: "desc" },
           },
           assessments: {
-            where: { isActive: true },
+            where: { isActive: true, isPrivateLink: false },
             include: {
               attempts: userId
                 ? {
@@ -87,7 +87,7 @@ export async function getTechnicalSkillsData(userId?: number) {
             orderBy: { createdAt: "desc" },
           },
           assessments: {
-            where: { isActive: true },
+            where: { isActive: true, isPrivateLink: false },
             include: {
               attempts: userId
                 ? {
@@ -127,7 +127,7 @@ export async function getEmployabilitySkillsData(userId?: number) {
             orderBy: { createdAt: "desc" },
           },
           assessments: {
-            where: { isActive: true },
+            where: { isActive: true, isPrivateLink: false },
             include: {
               attempts: userId
                 ? {

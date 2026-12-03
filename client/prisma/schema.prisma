@@ -616,6 +616,10 @@ model Assessment {
   badgeText        String?         @default("AI fluency")
   trainingVideoUrl String?
   passingScore     Int             @default(60)
+  isPrivateLink    Boolean         @default(false)
+  shareToken       String?         @unique
+  shuffleQuestions Boolean         @default(true)
+  allowedEmails    String?         @db.Text
   isActive         Boolean         @default(true)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -628,6 +632,7 @@ model Assessment {
 
   @@index([slug])
   @@index([categoryId])
+  @@index([shareToken])
 }
 
 model Question {
