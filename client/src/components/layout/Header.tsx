@@ -15,11 +15,12 @@ import {
   Shield,
   LayoutDashboard,
   UserCircle,
+  AlertTriangle,
 } from "lucide-react";
 
 export function Header() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, activeQuizTitle, setActiveQuizTitle } = useAuth();
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -29,6 +30,7 @@ export function Header() {
   });
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [showForceLogoutModal, setShowForceLogoutModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -41,10 +43,21 @@ export function Header() {
     router.push(`/learning-hub?q=${encodeURIComponent(searchQuery.trim())}`);
   };
 
-  const handleLogout = async () => {
+  const performLogout = async () => {
+    setShowForceLogoutModal(false);
+    setActiveQuizTitle(null);
     await logout();
     setIsUserMenuOpen(false);
     router.push("/login");
+  };
+
+  const handleLogout = async () => {
+    if (activeQuizTitle) {
+      setIsUserMenuOpen(false);
+      setShowForceLogoutModal(true);
+      return;
+    }
+    await performLogout();
   };
 
   return (
@@ -207,6 +220,43 @@ export function Header() {
           </div>
         </div>
       </header>
+
+      {/* Active Quiz Sign-Out Warning & Force Logout Modal */}
+      {showForceLogoutModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="relative w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 text-center">
+            <div className="h-12 w-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">Test in Progress!</h3>
+            <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+              You are currently attending{" "}
+              <strong className="text-slate-900">{activeQuizTitle}</strong>. If you sign out now,
+              your current test session will end and unsaved answers will be lost.
+            </p>
+            <p className="mt-2 text-[11px] font-semibold text-rose-600">
+              Do you still want to force logout?
+            </p>
+            <div className="mt-6 flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowForceLogoutModal(false)}
+                className="px-4 py-2 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Continue Test
+              </button>
+              <button
+                type="button"
+                onClick={performLogout}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#E11D2A] hover:bg-[#C91824] text-white text-xs font-bold shadow-md shadow-red-600/20 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Force Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -30,7 +30,7 @@ interface AssessmentRunnerProps {
 
 export function AssessmentRunner({ slug, inviteToken }: AssessmentRunnerProps) {
   const router = useRouter();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, setActiveQuizTitle } = useAuth();
 
   // Mode: "overview" | "quiz" | "result"
   const [viewMode, setViewMode] = useState<"overview" | "quiz" | "result">("overview");
@@ -125,6 +125,25 @@ export function AssessmentRunner({ slug, inviteToken }: AssessmentRunnerProps) {
       setShowConfirmSubmit(false);
     }
   };
+
+  // Track active quiz state for logout warning & prevent accidental tab close
+  useEffect(() => {
+    if (viewMode === "quiz" && assessment?.title) {
+      setActiveQuizTitle(assessment.title);
+      const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+        e.preventDefault();
+        e.returnValue = "You are currently attending a test. Are you sure you want to leave?";
+        return e.returnValue;
+      };
+      window.addEventListener("beforeunload", handleBeforeUnload);
+      return () => {
+        window.removeEventListener("beforeunload", handleBeforeUnload);
+        setActiveQuizTitle(null);
+      };
+    } else {
+      setActiveQuizTitle(null);
+    }
+  }, [viewMode, assessment?.title, setActiveQuizTitle]);
 
   // Countdown Timer
   useEffect(() => {

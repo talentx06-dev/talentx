@@ -28,10 +28,12 @@ function SignupForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState("");
+  const [isConflictError, setIsConflictError] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGeneralError("");
+    setIsConflictError(false);
     setFieldErrors({});
 
     const errors: Record<string, string> = {};
@@ -68,7 +70,10 @@ function SignupForm() {
       router.push(redirectUrl);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
-        if (Object.keys(err.fieldErrors).length > 0) {
+        if (err.status === 409 || err.code === "CONFLICT") {
+          setIsConflictError(true);
+          setGeneralError("An account with this email or mobile number already exists. Please Sign In instead.");
+        } else if (Object.keys(err.fieldErrors).length > 0) {
           setFieldErrors(err.fieldErrors);
         } else {
           setGeneralError(err.message || "Failed to create account. Email or mobile may already be registered.");
@@ -108,8 +113,16 @@ function SignupForm() {
         )}
 
         {generalError && (
-          <div className="mt-4 rounded-md bg-sale/10 border border-sale/30 p-3 text-xs text-sale">
-            {generalError}
+          <div className="mt-4 rounded-md bg-sale/10 border border-sale/30 p-3 text-xs text-sale space-y-1.5">
+            <p>{generalError}</p>
+            {isConflictError && (
+              <Link
+                href={`/login?redirect=${encodeURIComponent(redirectUrl)}`}
+                className="inline-block font-bold underline text-[#E11D2A] hover:text-[#C91824]"
+              >
+                Sign In to your existing account →
+              </Link>
+            )}
           </div>
         )}
 

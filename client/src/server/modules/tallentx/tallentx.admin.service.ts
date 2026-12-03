@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../utils/http-error";
+import { invalidateUserCache } from "../../http/auth";
+import { invalidateUserProfileCache } from "../auth/auth.service";
 import { invalidateStudentDashboardCache } from "./tallentx.student.service";
 
 const generateShareToken = () => randomBytes(8).toString("hex");
@@ -118,6 +120,16 @@ export async function listStudents(query: { search?: string; page?: number; limi
         createdAt: true,
         studentProfile: true,
         _count: { select: { quizAttempts: true } },
+        quizAttempts: {
+          orderBy: { completedAt: "desc" },
+          take: 2,
+          select: {
+            id: true,
+            percentage: true,
+            isPassed: true,
+            assessment: { select: { title: true } },
+          },
+        },
       },
     }),
     prisma.user.count({ where }),
@@ -138,7 +150,14 @@ export async function listStudents(query: { search?: string; page?: number; limi
 export async function getStudentById(id: number) {
   const student = await prisma.user.findUnique({
     where: { id },
-    include: {
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      mobile: true,
+      role: true,
+      isActive: true,
+      createdAt: true,
       studentProfile: true,
       quizAttempts: {
         orderBy: { completedAt: "desc" },
@@ -154,10 +173,28 @@ export async function getStudentById(id: number) {
 }
 
 export async function updateStudentStatus(id: number, isActive: boolean) {
-  return await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id },
     data: { isActive },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      mobile: true,
+      role: true,
+      isActive: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
+
+  // Immediately clear server-side auth & dashboard caches so status changes take effect right away
+  invalidateUserCache(id);
+  invalidateUserProfileCache(id);
+  invalidateStudentDashboardCache(id);
+  invalidateAdminStatsCache();
+
+  return updated;
 }
 
 // ─── Videos ──────────────────────────────────────────────────

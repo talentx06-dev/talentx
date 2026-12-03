@@ -7,6 +7,8 @@ import type { User } from "@/types";
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
+  activeQuizTitle: string | null;
+  setActiveQuizTitle: (title: string | null) => void;
   login: (credentials: { emailOrMobile: string; password: string; remember?: boolean }) => Promise<User>;
   signup: (data: { fullName: string; email: string; mobile: string; password: string; remember?: boolean }) => Promise<User>;
   logout: () => Promise<void>;
@@ -19,10 +21,11 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeQuizTitle, setActiveQuizTitle] = useState<string | null>(null);
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await api<{ user: User }>("/auth/me");
+      const res = await api<{ user: User }>("/auth/me", { skipCache: true });
       setUser(res.user);
       return res.user;
     } catch {
@@ -35,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    api<{ user: User }>("/auth/me")
+    api<{ user: User }>("/auth/me", { skipCache: true })
       .then((res) => {
         if (active) setUser(res.user);
       })
@@ -74,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await api("/auth/logout", { method: "POST" });
     } finally {
+      setActiveQuizTitle(null);
       setUser(null);
     }
   };
@@ -89,6 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isLoading,
+        activeQuizTitle,
+        setActiveQuizTitle,
         login,
         signup,
         logout,
